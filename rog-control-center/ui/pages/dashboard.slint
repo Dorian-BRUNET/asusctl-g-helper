@@ -1,0 +1,226 @@
+import { Palette, Button, ScrollView } from "std-widgets.slint";
+import { SystemDropdown, SystemSlider } from "../widgets/common.slint";
+import { SystemPageData } from "./system.slint";
+import { GPUPageData } from "./gpu.slint";
+
+component MetricCard inherits Rectangle {
+    in property <string> title;
+    in property <string> value;
+    in property <string> subtitle;
+    min-width: 180px;
+    min-height: 108px;
+    background: Palette.alternate-background;
+    border-color: Palette.border;
+    border-width: 1px;
+    border-radius: 8px;
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 6px;
+        Text {
+            text: root.title;
+            font-size: 13px;
+            color: Palette.control-foreground;
+        }
+        Text {
+            text: root.value;
+            font-size: 24px;
+            font-weight: 700;
+            color: Palette.control-foreground;
+        }
+        Text {
+            text: root.subtitle;
+            font-size: 12px;
+            color: Palette.control-foreground;
+            wrap: TextWrap.word-wrap;
+        }
+    }
+}
+
+component SectionCard inherits Rectangle {
+    in property <string> title;
+    min-height: 150px;
+    background: Palette.alternate-background;
+    border-color: Palette.border;
+    border-width: 1px;
+    border-radius: 8px;
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        Text {
+            text: root.title;
+            font-size: 17px;
+            font-weight: 700;
+            color: Palette.control-foreground;
+        }
+        @children
+    }
+}
+
+export component PageDashboard inherits Rectangle {
+    in property <[bool]> pages_available: [false, false, false, false, false, false, false, false, false, false];
+    callback navigate(int);
+    clip: true;
+
+    ScrollView {
+        VerticalLayout {
+            padding: 20px;
+            spacing: 16px;
+            alignment: LayoutAlignment.start;
+
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: @tr("G-HELPER");
+                    font-size: 30px;
+                    font-weight: 700;
+                    color: Palette.accent-background;
+                }
+                Text {
+                    text: @tr("ASUS laptop control for Fedora and Nobara");
+                    font-size: 15px;
+                    color: Palette.control-foreground;
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 12px;
+                MetricCard {
+                    horizontal-stretch: 1;
+                    title: @tr("CPU");
+                    value: SystemPageData.cpu_temp_val >= 0 ? Math.round(SystemPageData.cpu_temp_val) + " °C" : @tr("N/A");
+                    subtitle: SystemPageData.cpu_usage_val >= 0 ? Math.round(SystemPageData.cpu_usage_val) + "% " + @tr("usage") : @tr("Waiting for sensor data");
+                }
+                MetricCard {
+                    horizontal-stretch: 1;
+                    title: @tr("GPU");
+                    value: SystemPageData.gpu_temp_val >= 0 ? Math.round(SystemPageData.gpu_temp_val) + " °C" : @tr("N/A");
+                    subtitle: SystemPageData.gpu_usage_val >= 0 ? Math.round(SystemPageData.gpu_usage_val) + "% " + @tr("usage") : @tr("Waiting for sensor data");
+                }
+                MetricCard {
+                    horizontal-stretch: 1;
+                    title: @tr("Battery");
+                    value: SystemPageData.battery_health >= 0 ? SystemPageData.battery_health + "%" : @tr("N/A");
+                    subtitle: SystemPageData.battery_status;
+                }
+                MetricCard {
+                    horizontal-stretch: 1;
+                    title: @tr("Fans");
+                    value: SystemPageData.cpu_fan_rpm >= 0 ? SystemPageData.cpu_fan_rpm + " RPM" : @tr("N/A");
+                    subtitle: SystemPageData.gpu_fan_rpm >= 0 ? @tr("GPU") + " " + SystemPageData.gpu_fan_rpm + " RPM" : @tr("CPU fan speed");
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 12px;
+
+                SectionCard {
+                    title: @tr("Performance mode");
+                    horizontal-stretch: 1;
+
+                    if SystemPageData.platform_profile >= 0: SystemDropdown {
+                        text: @tr("Profile");
+                        model <=> SystemPageData.platform_profile_choices;
+                        current_index <=> SystemPageData.platform_profile;
+                        current_value: SystemPageData.platform_profile_choices[SystemPageData.platform_profile];
+                        selected => {
+                            SystemPageData.cb_platform_profile(SystemPageData.platform_profile_indexes[SystemPageData.platform_profile]);
+                        }
+                    }
+
+                    if SystemPageData.platform_profile < 0: Text {
+                        text: @tr("Performance controls are not available on this device.");
+                        color: Palette.control-foreground;
+                        wrap: TextWrap.word-wrap;
+                    }
+
+                    if SystemPageData.charge_control_enabled: SystemSlider {
+                        text: @tr("Battery charge limit");
+                        minimum: 60;
+                        maximum: 100;
+                        value: SystemPageData.charge_control_end_threshold;
+                        released(value) => {
+                            SystemPageData.cb_charge_control_end_threshold(Math.floor(value));
+                        }
+                    }
+                }
+
+                SectionCard {
+                    title: @tr("Graphics");
+                    horizontal-stretch: 1;
+
+                    if GPUPageData.gpu_switchable: SystemDropdown {
+                        text: @tr("GPU mode");
+                        model <=> GPUPageData.gpu_modes;
+                        current_index <=> GPUPageData.gpu_mode_index;
+                        current_value: GPUPageData.gpu_modes[GPUPageData.gpu_mode_index];
+                        enabled: GPUPageData.gpu_dropdown_enabled;
+                        selected => {
+                            GPUPageData.cb_set_gpu_mode(GPUPageData.gpu_mode_index);
+                        }
+                    }
+
+                    if !GPUPageData.gpu_switchable: Text {
+                        text: @tr("No switchable GPU detected.");
+                        color: Palette.control-foreground;
+                        wrap: TextWrap.word-wrap;
+                    }
+
+                    Text {
+                        text: @tr("GPU changes may require a reboot.");
+                        font-size: 12px;
+                        color: Palette.control-foreground;
+                        wrap: TextWrap.word-wrap;
+                    }
+                }
+            }
+
+            Text {
+                text: @tr("Quick access");
+                font-size: 17px;
+                font-weight: 700;
+                color: Palette.control-foreground;
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                Button {
+                    text: @tr("System");
+                    enabled: root.pages_available[1];
+                    clicked => {
+                        root.navigate(1);
+                    }
+                }
+                Button {
+                    text: @tr("Fan curves");
+                    enabled: root.pages_available[5];
+                    clicked => {
+                        root.navigate(5);
+                    }
+                }
+                Button {
+                    text: @tr("GPU");
+                    enabled: root.pages_available[6];
+                    clicked => {
+                        root.navigate(6);
+                    }
+                }
+                Button {
+                    text: @tr("Battery");
+                    enabled: root.pages_available[7];
+                    clicked => {
+                        root.navigate(7);
+                    }
+                }
+                Button {
+                    text: @tr("Keyboard RGB");
+                    enabled: root.pages_available[2];
+                    clicked => {
+                        root.navigate(2);
+                    }
+                }
+            }
+        }
+    }
+}
