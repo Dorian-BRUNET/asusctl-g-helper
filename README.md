@@ -36,6 +36,10 @@ cargo run -p rog-control-center
 
 Feature availability depends on the laptop, firmware and kernel. Test hardware changes carefully.
 
+## Hardware validation
+
+See [the Fedora/Nobara hardware testing guide](docs/hardware-testing.md) for diagnostic commands and a manual validation checklist. CI validates the software build but cannot test ASUS hardware.
+
 ## Licenses
 
 This project is distributed under GPL-3.0; see `LICENSE`.
